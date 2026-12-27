@@ -1,0 +1,19 @@
+{
+  "types": [
+    "sar",
+    "opt"
+  ],
+  "t1": "Radarsat-2 (SAR)",
+  "t2": "Google Earth (RGB)",
+  "dates": "June 2008 / September 2012",
+  "place": "Dongying, China",
+  "event": "new buildings on farmland",
+  "used_in": [
+    "SR-GCAE",
+    "FD-MCD",
+    "IM4CD"
+  ],
+  "source": "https://doi.org/10.1109/TGRS.2022.3229027 (SR-GCAE)",
+  "licence": "no licence stated by the source",
+  "changed_percent": 4.6
+}

@@ -1,0 +1,17 @@
+{
+  "types": [
+    "sar",
+    "opt"
+  ],
+  "t1": "TerraSAR-X (SAR)",
+  "t2": "Pleiades (panchromatic)",
+  "dates": "February 2009 / July 2013",
+  "place": "Toulouse, France",
+  "event": "construction",
+  "used_in": [
+    "IM4CD"
+  ],
+  "source": "http://www-labs.iro.umontreal.ca/~mignotte/ (images of FPMS)",
+  "licence": "no licence stated by the source",
+  "changed_percent": 7.95
+}

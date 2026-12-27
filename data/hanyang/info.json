@@ -1,0 +1,17 @@
+{
+  "types": [
+    "opt",
+    "opt"
+  ],
+  "t1": "GaoFen-2 (4 bands)",
+  "t2": "GaoFen-2 (4 bands)",
+  "dates": "April 2016 / September 2016",
+  "place": "Wuhan, China",
+  "event": "urban development",
+  "used_in": [
+    "SR-GCAE"
+  ],
+  "source": "https://github.com/ChenHongruixuan/KPCAMNet",
+  "licence": "no licence stated by the source",
+  "changed_percent": 12.42
+}

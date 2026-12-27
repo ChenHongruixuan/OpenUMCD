@@ -1,0 +1,18 @@
+{
+  "types": [
+    "sar",
+    "opt"
+  ],
+  "t1": "Radarsat-2 (SAR)",
+  "t2": "Landsat-7 (panchromatic)",
+  "dates": "June 2008 / September 2010",
+  "place": "Yellow River, China",
+  "event": "bank erosion",
+  "used_in": [
+    "SR-GCAE",
+    "FD-MCD"
+  ],
+  "source": "https://github.com/yulisun/LPEM (dataset#7)",
+  "licence": "no licence stated by the source",
+  "changed_percent": 3.37
+}

@@ -1,0 +1,18 @@
+{
+  "types": [
+    "sar",
+    "sar"
+  ],
+  "t1": "Radarsat-2 (SAR, 1 look)",
+  "t2": "Radarsat-2 (SAR, 4 looks)",
+  "dates": "June 2008 / June 2009",
+  "place": "Eastern China",
+  "event": "farmland reclamation",
+  "used_in": [
+    "SR-GCAE",
+    "FD-MCD"
+  ],
+  "source": "https://github.com/yulisun/LPEM (dataset#13)",
+  "licence": "no licence stated by the source",
+  "changed_percent": 5.92
+}

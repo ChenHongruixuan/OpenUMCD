@@ -1,0 +1,17 @@
+{
+  "types": [
+    "opt",
+    "opt"
+  ],
+  "t1": "OpenStreetMap (map)",
+  "t2": "aerial photo (RGB)",
+  "dates": "May 2023 / November 2022",
+  "place": "Aachen, Germany",
+  "event": "map differs from image",
+  "used_in": [
+    "IM4CD"
+  ],
+  "source": "https://zenodo.org/records/14028095 (OpenMapCD, tile aachen_4)",
+  "licence": "CC BY 4.0",
+  "changed_percent": 31.5
+}

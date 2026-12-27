@@ -1,0 +1,17 @@
+{
+  "types": [
+    "opt",
+    "opt"
+  ],
+  "t1": "Landsat-5 (near infrared)",
+  "t2": "Google Earth (RGB)",
+  "dates": "September 1995 / July 1996",
+  "place": "Sardinia, Italy",
+  "event": "lake overflow",
+  "used_in": [
+    "FD-MCD"
+  ],
+  "source": "https://github.com/yulisun/LPEM (dataset#8)",
+  "licence": "no licence stated by the source",
+  "changed_percent": 6.17
+}

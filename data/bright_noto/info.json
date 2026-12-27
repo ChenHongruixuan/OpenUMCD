@@ -1,0 +1,17 @@
+{
+  "types": [
+    "opt",
+    "sar"
+  ],
+  "t1": "VHR optical",
+  "t2": "VHR SAR",
+  "dates": "2024",
+  "place": "Noto, Japan",
+  "event": "earthquake and fire",
+  "used_in": [
+    "IM4CD"
+  ],
+  "source": "https://zenodo.org/records/14619797 (BRIGHT, tile noto-earthquake_00000038)",
+  "licence": "optical image and labels CC BY-NC 4.0 (Maxar Open Data), SAR image CC BY 4.0",
+  "changed_percent": 17.67
+}

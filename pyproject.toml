@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openumcd"
+description = "Unsupervised multimodal change detection: methods, datasets and evaluation"
+readme = "README.md"
+requires-python = ">=3.9"
+dynamic = ["version", "dependencies"]
+license = {text = "Apache-2.0"}
+
+[project.scripts]
+umcd = "umcd.__main__:main"
+
+[tool.setuptools]
+packages = ["umcd", "umcd.core", "umcd.methods"]
+package-data = {umcd = ["settings.json"]}
+
+[tool.setuptools.dynamic]
+version = {attr = "umcd.__version__"}
+dependencies = {file = ["requirements.txt"]}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

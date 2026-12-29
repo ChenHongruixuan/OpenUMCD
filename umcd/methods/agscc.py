@@ -83,9 +83,9 @@ def regress(fx, fy, s, k, w, cfg):
 
 def run(pair, cfg: Config = Config()) -> dict:
     x, y = inputs(pair, cfg)
-    o = Objects(slic(stack_pair(x, y), cfg.superpixels, cfg.compactness))
     if cfg.backward:
         x, y = y, x
+    o = Objects(slic(stack_pair(x, y)[..., :x.shape[2]], cfg.superpixels, cfg.compactness))                   # of the image that gives the structure
     fx, fy = statistics(o, x), statistics(o, y)
     s, k, w = learn_graph(np.stack([sqdist(q, q) for q in fx]), cfg)
     delta = regress(fx, fy, s, k, w, cfg).reshape(-1, o.n)                   # the change vector of every superpixel

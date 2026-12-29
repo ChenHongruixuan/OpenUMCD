@@ -11,9 +11,11 @@ from pathlib import Path
 
 from ..core.images import enlarge, shrink
 from ..data import Pair
+from ..parallel import limited
 
 SETTINGS = Path(__file__).resolve().parents[1] / 'settings.json'
-_order = ('srgcae', 'fdmcd', 'im4cd', 'amdrf', 'fpms', 'cicm', 'naccl', 'm3cd', 'npsg', 'inlpg', 'irgmcs', 'scasc', 'vdfhcd', 'agscc', 'srf')
+_order = ('srgcae', 'fdmcd', 'im4cd', 'sccn', 'xnet', 'acenet', 'hpt', 'amdrf', 'fpms', 'cicm', 'naccl', 'm3cd', 'npsg', 'inlpg', 'irgmcs', 'scasc', 'girmrf',
+          'vdfhcd', 'sdahcd', 'agscc', 'srf', 'lpem', 'riem', 'cpit', 'aosg', 'gsgm', 'ussd')
 _found = [m.name for m in pkgutil.iter_modules(__path__) if not m.name.startswith('_')]
 METHODS = [m for m in _order if m in _found] + sorted(set(_found) - set(_order))
 
@@ -24,6 +26,11 @@ def method(name: str):
     if key not in METHODS:
         raise ValueError(f'no method {name!r}. Available: {", ".join(METHODS)}')
     return importlib.import_module(f'{__name__}.{key}')
+
+
+def on_gpu(name: str) -> bool:
+    """Whether a method can use a GPU: its Config has the parameter 'device'."""
+    return 'device' in method(name).Config.__dataclass_fields__
 
 
 def entry(name: str, dataset: str) -> dict:
@@ -58,7 +65,8 @@ def detect(pair, name: str, tuned: bool = True, reduce: int | None = None, **cha
     if reduce is None:
         reduce = entry(name, dataset).get('reduce', 1)
     t = time.perf_counter()
-    out = method(name).run(Pair(shrink(pair.t1, reduce), shrink(pair.t2, reduce), pair.type_t1, pair.type_t2), cfg)
+    with limited():
+        out = method(name).run(Pair(shrink(pair.t1, reduce), shrink(pair.t2, reduce), pair.type_t1, pair.type_t2), cfg)
     if reduce > 1:
         out = dict(out, change_map=enlarge(out['change_map'], pair.shape, nearest=True) > 0, difference=enlarge(out['difference'], pair.shape))
     return dict(out, config=cfg, reduce=reduce, seconds=time.perf_counter() - t)

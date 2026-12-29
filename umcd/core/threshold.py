@@ -1,7 +1,9 @@
-"""From a difference map to a change map: automatic thresholds and the morphological filter."""
+"""From a difference map to a change map: automatic thresholds, clustering and the morphological filter."""
 from __future__ import annotations
 
 import numpy as np
+
+from .images import enlarge
 
 
 def otsu(data: np.ndarray, num: int = 1000, weights: np.ndarray | None = None) -> float:
@@ -90,3 +92,31 @@ def binarise(di: np.ndarray, size: float, cfg) -> np.ndarray:
     size: diameter of a median object in pixels. cfg: a Config with classes, close and open."""
     t = {0: otsu_auto, 2: otsu, 3: otsu_top}[cfg.classes](di)
     return morphology(di > t, cfg.close * size, cfg.open * size)
+
+
+def pca_kmeans(di: np.ndarray, side: int) -> np.ndarray:
+    """PCA and k-means (Celik, IEEE GRSL 6, 2009): every pixel is described by the first `side` principal components of the side x side pixels around it,
+    and the pixels are divided into two clusters. Returns the cluster with the larger values (H, W); nothing if all pixels are alike."""
+    import cv2
+    x, (H, W) = di.astype(np.float64), (n // side for n in di.shape)
+    blocks = x[:H * side, :W * side].reshape(H, side, W, side).swapaxes(1, 2).reshape(H * W, -1)
+    axes = np.linalg.eigh(np.cov(blocks.T))[1][:, :-side - 1:-1]
+    f = np.stack([cv2.filter2D(x, -1, a.reshape(side, side), borderType=cv2.BORDER_REPLICATE) for a in axes.T], 2)
+    upper = x > otsu(x)
+    for _ in range(100):
+        if upper.all() or not upper.any():
+            break
+        a, b = f[upper].mean(0), f[~upper].mean(0)
+        new = f @ (a - b) > (a @ a - b @ b) / 2                                # nearer to a than to b
+        if (new == upper).all():
+            break
+        upper = new
+    if upper.all() or not upper.any():
+        return np.zeros(x.shape, bool)
+    return upper if x[upper].mean() > x[~upper].mean() else ~upper
+
+
+def finish(di: np.ndarray, shape, threshold=otsu) -> dict:
+    """The result of a method: the difference map in the size of the images, and as change map its values above threshold(di)."""
+    di = enlarge(di, shape)
+    return dict(change_map=di > threshold(di), difference=di)

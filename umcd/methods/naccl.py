@@ -14,7 +14,7 @@ import numpy as np
 
 from ..core.images import enlarge
 from ..core.markov import fitted, grey8, iterated_modes, match_histogram, without_small_regions
-from ..core.matching import WORKERS
+from ..parallel import THREADS
 
 INFO = dict(name='NACCL', venue='ACRT 2022', doi='10.5772/acrt.02',
             idea='similar places in one image predict the grey level in the other', code='http://www-labs.iro.umontreal.ca/~mignotte/ResearchMaterial/index.html#NACCL')
@@ -55,7 +55,7 @@ def expected(a, b, changed, cfg):
     safe = safe[few_of_each(q[safe].reshape(len(safe), -1), 5 * cfg.knn)]
     tree = cKDTree(q[safe].reshape(len(safe), -1), balanced_tree=False, compact_nodes=False)
     turned = lambda m: np.rot90(q, m % 4, (1, 2))[..., ::-1 if m > 3 else 1].reshape(n, -1)
-    d, k = zip(*(tree.query(turned(m), cfg.knn, eps=cfg.eps, workers=WORKERS) for m in range(8)))
+    d, k = zip(*(tree.query(turned(m), cfg.knn, eps=cfg.eps, workers=THREADS) for m in range(8)))
     d, k = np.concatenate(d, 1), np.concatenate(k, 1)
     best = np.argpartition(d, cfg.knn - 2, 1)[:, :cfg.knn - 1]
     v = b.ravel()[safe][np.take_along_axis(k, best, 1)].astype(np.float64)

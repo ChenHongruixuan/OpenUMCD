@@ -1,15 +1,19 @@
 # Third-party code
 
-Twelve methods in this repository are by other authors. They are Python versions of the released code; AMD-RF is implemented from the paper.
+Twenty-four methods in this repository are by other authors. They are Python versions of the released code or were written with reference to it; SCCN,
+HPT, AMD-RF and RIEM are implemented from the papers.
 Please cite the original papers when you use them (see [docs/methods.md](docs/methods.md)).
 
 | File | Original | Licence of the original |
 | :--- | :--- | :--- |
 | `umcd/methods/npsg.py` | [NPSG](https://github.com/yulisun/NPSG) (MATLAB), Copyright (c) 2020 yulisun | MIT |
 | `umcd/methods/scasc.py` | [SCASC](https://github.com/yulisun/SCASC) (MATLAB), Copyright (c) 2021 yulisun | MIT |
+| `umcd/methods/girmrf.py` | [GIR-MRF](https://github.com/yulisun/GIR-MRF) (MATLAB), Copyright (c) 2021 yulisun | MIT |
 | `umcd/methods/agscc.py` | [AGSCC](https://github.com/yulisun/AGSCC) (MATLAB), Copyright (c) 2021 yulisun | MIT |
-| `umcd/methods/vdfhcd.py` | [HCD-GSP](https://github.com/yulisun/HCD-GSP) (MATLAB), Copyright (c) 2022 yulisun | MIT |
+| `umcd/methods/vdfhcd.py`, `umcd/methods/sdahcd.py` | [HCD-GSP](https://github.com/yulisun/HCD-GSP) (MATLAB), Copyright (c) 2022 yulisun | MIT |
 | `umcd/methods/srf.py` | [SRF](https://github.com/yulisun/SRF) (MATLAB), Copyright (c) 2022 yulisun | MIT |
+| `umcd/methods/lpem.py` | [LPEM](https://github.com/yulisun/LPEM) (MATLAB), Copyright (c) 2023 yulisun | MIT |
+| `umcd/methods/cpit.py`, `umcd/core/relations.py` | [CPIT](https://github.com/yulisun/CPIT) (MATLAB), Copyright (c) 2025 yulisun | MIT |
 | `umcd/methods/irgmcs.py` | [IRG-McS](https://github.com/yulisun/IRG-McS) (MATLAB), Yuli Sun | Apache-2.0, see [LICENSE](LICENSE) |
 | `umcd/methods/inlpg.py` | [INLPG](https://github.com/yulisun/INLPG) (MATLAB), Yuli Sun | Apache-2.0, see [LICENSE](LICENSE) |
 | `umcd/core/superpixels.py` | steps that the methods above share | MIT and Apache-2.0 |
@@ -18,9 +22,17 @@ Please cite the original papers when you use them (see [docs/methods.md](docs/me
 | `umcd/methods/naccl.py` | [NACCL](http://www-labs.iro.umontreal.ca/~mignotte/ResearchMaterial/index.html#NACCL) (C++), Max Mignotte | the same |
 | `umcd/methods/m3cd.py` | [M3CD](http://www-labs.iro.umontreal.ca/~mignotte/ResearchMaterial/index.html#M3CD) (C++), Redha Touati and Max Mignotte | the same |
 | `umcd/core/markov.py` | steps that the four methods above share | the same |
-| `umcd/methods/amdrf.py`, `umcd/core/affinity.py` | written from the paper of Luppino et al. (2019); the authors' own code is [here](https://github.com/llu025/Heterogeneous_CD/tree/master/legacy/Image_Regression) | - |
+| `umcd/methods/xnet.py`, `umcd/methods/acenet.py`, `umcd/core/networks.py` | written in PyTorch with reference to the paper of Luppino et al. (2022) and to the [TensorFlow code](https://github.com/llu025/Heterogeneous_CD/tree/master/legacy/Deep_Image_Translation) by Luigi T. Luppino | no licence file; the authors welcome the use of their code and ask for a citation of the paper and of the repository |
+| `umcd/methods/aosg.py`, `umcd/methods/gsgm.py` | written with reference to the papers of Han et al. (2024) and to the MATLAB code of [AOSG](https://github.com/rshante0426/AOSG) and [GSGM](https://github.com/rshante0426/GSGM) by Te Han | no licence file; please cite the papers |
+| `umcd/methods/ussd.py` | written with reference to the paper of Zhu et al. (2024) and to the [MATLAB code](https://github.com/zhuzhu94854693/USSD) by Linye Zhu | no licence file; please cite the paper |
+| `umcd/methods/amdrf.py`, `umcd/core/affinity.py`, `umcd/core/regression.py` | written from the paper of Luppino et al. (2019); the authors' own code is [here](https://github.com/llu025/Heterogeneous_CD/tree/master/legacy/Image_Regression) | - |
+| `umcd/methods/sccn.py` | written from the paper of Jia Liu et al. (2018) | - |
+| `umcd/methods/hpt.py` | written from the papers of Zhunga Liu et al. (2018) and Luppino et al. (2019) | - |
+| `umcd/methods/riem.py` | written from the paper of Sun et al. (2025); the authors' own code is [here](https://github.com/yulisun/RIEM) | - |
+| `umcd/core/graphcut.py` | `quadratic` is written from the paper of Gorelick et al., Submodularization for binary pairwise energies, CVPR 2014 | - |
+| `umcd/core/crf.py` | written from the paper of Krähenbühl and Koltun, Efficient Inference in Fully Connected CRFs with Gaussian Edge Potentials, NeurIPS 2011 | - |
 
-## MIT License (NPSG, SCASC, AGSCC, HCD-GSP, SRF)
+## MIT License (NPSG, SCASC, GIR-MRF, HCD-GSP, AGSCC, SRF, LPEM, CPIT)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
 "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,

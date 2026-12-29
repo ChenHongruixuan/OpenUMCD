@@ -20,7 +20,6 @@ INFO = dict(name='SCASC', venue='IEEE TGRS 2022', doi='10.1109/TGRS.2021.3110998
 @dataclass
 class Config:
     backward: bool = False             # False: structure of the first image; True: of the second one
-    both: bool = False                 # superpixels follow False: the image that gives the structure; True: both images
     superpixels: int = 5000            # number of superpixels
     iterations: int = 10               # of the regression
     lam: float = 0.1                   # weight of the sparsity; the larger, the fewer changes
@@ -49,8 +48,7 @@ def run(pair, cfg: Config = Config()) -> dict:
     x, y = inputs(pair, cfg)
     if cfg.backward:
         x, y = y, x
-    layers = stack_pair(x, y)
-    o = Objects(slic(layers if cfg.both else layers[..., :x.shape[2]], cfg.superpixels, cfg.compactness))
+    o = Objects(slic(stack_pair(x, y)[..., :x.shape[2]], cfg.superpixels, cfg.compactness))                   # of the image that gives the structure
     fx, fy = (statistics(o, z).reshape(-1, o.n) for z in (x, y))
     graph = adaptive_graph(np.sqrt(sqdist(fx, fx)))
     return segment_vectors(o, regress(fy, laplacian(graph).tocsr(), cfg), cfg.balance)

@@ -16,8 +16,10 @@ import numpy as np
 
 from ..core.align import align
 from ..core.images import prepare
+from ..core.networks import device_of
 from ..core.segment import Objects, slic, stack_pair
 from ..core.threshold import binarise
+from ..parallel import limited
 
 INFO = dict(name='SR-GCAE', venue='IEEE TGRS 2022', doi='10.1109/TGRS.2022.3229027', idea='graph autoencoder; local and nonlocal structural relationships')
 
@@ -42,6 +44,7 @@ class Config:
     seg_smooth: float = 1.0             # smoothing before the segmentation (pixels)
     compactness: float = 0.3            # of the objects
     keep: float = 0.8                   # share of the area used to estimate the alignment
+    device: str = 'auto'                # 'cpu', 'cuda', or 'auto': the GPU if PyTorch finds one
     seed: int = 0                       # of the random numbers
 
 
@@ -103,7 +106,7 @@ def learn(xs, bands, target, cfg):
     torch.manual_seed(cfg.seed)
     m = len(xs[0])
     decode = target == 'vertex' or cfg.vertex_term > 0
-    net = network(xs[0].shape[2], xs[1].shape[2], cfg.hidden, decode, cfg.dropout if target == 'vertex' else 0.0)
+    net = network(xs[0].shape[2], xs[1].shape[2], cfg.hidden, decode, cfg.dropout if target == 'vertex' else 0.0).to(xs[0].device)
     if target == 'edge':                                                     # initial representations with a norm of about 1
         with torch.no_grad():
             net.second.bias.fill_(float(torch.logit(torch.tensor((2 * cfg.hidden) ** -0.5))))
@@ -166,14 +169,15 @@ def run(pair, cfg: Config = Config()) -> dict:
     stack = stack_pair(x, y, cfg.seg_smooth)
     objs = [Objects(slic(stack, n, cfg.compactness)) for n in cfg.scales]
     xa, ya = align(x, y, objs[len(objs) // 2], cfg.keep, cfg.align)
-    rng, gen = np.random.default_rng(cfg.seed), torch.Generator().manual_seed(cfg.seed)
+    rng, gen, device = np.random.default_rng(cfg.seed), torch.Generator().manual_seed(cfg.seed), device_of(cfg.device)
     idx = np.concatenate([o.sample(cfg.vertices, rng) for o in objs])
-    pixels = lambda img: torch.from_numpy(img.reshape(-1, img.shape[2])[idx])
+    pixels = lambda img: torch.from_numpy(img.reshape(-1, img.shape[2])[idx]).to(device)
 
-    f, g = learn((pixels(xa), pixels(ya)), (cfg.band_edge, cfg.band_edge), 'edge', cfg)
-    d_local = (f - g).abs().sum(2).mean(1).numpy()
-    xs = pixels(x), pixels(y)
-    f, g = (h.mean(1) for h in learn(xs, [cfg.band_vertex * inner_distance(v, gen) for v in xs], 'vertex', cfg))
+    with limited(1):                                                         # the batches are small
+        f, g = learn((pixels(xa), pixels(ya)), (cfg.band_edge, cfg.band_edge), 'edge', cfg)
+        d_local = (f - g).abs().sum(2).mean(1).cpu().numpy()
+        xs = pixels(x), pixels(y)
+        f, g = (h.mean(1).cpu() for h in learn(xs, [cfg.band_vertex * inner_distance(v, gen) for v in xs], 'vertex', cfg))
     end = np.cumsum([0] + [o.n for o in objs])
     parts = list(zip(objs, end[:-1], end[1:]))
     local = sum(o.paint(d_local[a:b]) for o, a, b in parts) / len(objs)

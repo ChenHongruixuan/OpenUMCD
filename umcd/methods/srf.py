@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core.segment import Objects, slic, stack_pair
-from ..core.superpixels import adaptive_graph, edge_similarity, inputs, laplacian, neighbours, segmentation, shrink_columns, solve, sqdist, statistics
+from ..core.superpixels import adaptive_graph, blur, edge_similarity, inputs, laplacian, neighbours, segmentation, shrink_columns, solve, sqdist, statistics
 
 INFO = dict(name='SRF', venue='IEEE TGRS 2023', doi='10.1109/TGRS.2023.3294884', idea='image regression in both directions, fused',
             code='https://github.com/yulisun/SRF')
@@ -63,8 +63,7 @@ def regress(fx, fy, lx, ly, lf, cfg):
 
 
 def run(pair, cfg: Config = Config()) -> dict:
-    import cv2
-    x, y = (cv2.blur(z, (cfg.smooth, cfg.smooth), borderType=cv2.BORDER_REFLECT).reshape(z.shape) for z in inputs(pair, cfg))
+    x, y = (blur(z, cfg.smooth) for z in inputs(pair, cfg))
     o = Objects(slic(stack_pair(x, y), cfg.superpixels, cfg.compactness))
     fx, fy = (statistics(o, z)[[0, 2]].reshape(-1, o.n) for z in (x, y))                   # mean and median
     graphs = [adaptive_graph(np.sqrt(sqdist(f, f))) for f in (fx, fy)]

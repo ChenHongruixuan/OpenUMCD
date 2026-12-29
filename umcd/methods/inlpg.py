@@ -11,11 +11,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..core.images import enlarge, reduction, shrink
-from ..core.matching import WORKERS
+from ..core.images import reduction, shrink
 from ..core.superpixels import inputs, sqdist
-from ..core.threshold import binarise
-from .npsg import spread
+from ..parallel import THREADS
+from .npsg import divided, spread
 
 INFO = dict(name='INLPG', venue='IEEE TGRS 2022', doi='10.1109/TGRS.2021.3053571', idea='graph of similar patches in the whole image, wavelet fusion',
             code='https://github.com/yulisun/INLPG')
@@ -31,9 +30,7 @@ class Config:
     bands: tuple | None = None         # ((bands of the first image), (bands of the second one)); None: all
     clip: float = 0.0                  # percent of the pixels of every band that are cut at both ends
     working: float = 3.5e5             # number of pixels at which the method works; larger images are reduced
-    classes: int = 2                   # Otsu classes, see core/threshold.py
-    close: float = 0.0                 # diameter of the disc of the closing; 1: the side of a square with 1/1500 of the image
-    open: float = 0.0                  # the same for the opening by reconstruction
+    block: int = 0                     # 0: Otsu threshold; 3, 5 or 7: PCA and k-means with blocks of this size, see core/threshold.py
 
 
 def levels(x, y, k, exponential):
@@ -49,7 +46,7 @@ def levels(x, y, k, exponential):
             out.append(np.abs(np.subtract(*((np.exp(-u / len(z)) if exponential else u).mean(1) for u in v))))
         return out
 
-    with ThreadPoolExecutor(WORKERS) as pool:
+    with ThreadPoolExecutor(THREADS) as pool:
         return np.concatenate(list(pool.map(block, range(0, n, 128))), 1)
 
 
@@ -95,5 +92,4 @@ def run(pair, cfg: Config = Config()) -> dict:
     cut = lambda z: np.lib.stride_tricks.sliding_window_view(pad(z), (2 * p + 1, 2 * p + 1), (0, 1))[np.ix_(rows, cols)].reshape(len(rows) * len(cols), -1).T
     f = levels(cut(x), cut(y), max(int(round(cfg.share * len(rows) * len(cols))), 1), cfg.exponential)
     f = [spread(v.reshape(len(rows), len(cols)), (H, W), max(p, step // 2), step) for v in f]
-    di = enlarge(np.maximum(fuse(*f, 2 * step + 1), 0), pair.shape)
-    return dict(change_map=binarise(di, np.sqrt(di.size / 1500), cfg), difference=di)
+    return divided(np.maximum(fuse(*f, 2 * step + 1), 0), pair.shape, cfg.block)

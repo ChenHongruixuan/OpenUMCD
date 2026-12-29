@@ -17,9 +17,9 @@ from numba import njit
 
 from ..core.align import align
 from ..core.images import enlarge, prepare, reduction, shrink
-from ..core.matching import WORKERS
 from ..core.segment import Objects, slic, stack_pair
 from ..core.threshold import binarise, otsu
+from ..parallel import THREADS
 
 INFO = dict(name='FD-MCD', venue='ISPRS JPRS 2023', doi='10.1016/j.isprsjprs.2023.03.004', idea='structural relationships in the Fourier and the graph Fourier domain')
 
@@ -87,7 +87,7 @@ def analyse_spectra(x, y, gx, gy, objects, w):
         g = [amplitude(z, w, u, v) for z in (gx, gy)]
         return d, [[np.sqrt(m) * _object_sums(z, o.lab, o.n) / o.size[:, None] for z in g] for o in objects]
     total, parts = 0, []
-    with ThreadPoolExecutor(WORKERS) as pool:
+    with ThreadPoolExecutor(THREADS) as pool:
         for d, f in pool.map(one, frequencies(w)):
             total = total + d
             parts.append(f)
@@ -143,7 +143,7 @@ def low_pass(d: np.ndarray, cutoff: float) -> np.ndarray:
     h, w = d.shape
     r = cutoff * max(h, w)
     keep = (np.abs(sf.fftfreq(h) * h) <= r)[:, None] & (sf.rfftfreq(w) * w <= r)[None]
-    return sf.irfft2(sf.rfft2(d, workers=WORKERS) * keep, d.shape, workers=WORKERS)
+    return sf.irfft2(sf.rfft2(d, workers=THREADS) * keep, d.shape, workers=THREADS)
 
 
 def frequency_fusion(local: np.ndarray, nonlocal_: np.ndarray, cutoff: float, window: int) -> np.ndarray:

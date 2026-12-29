@@ -9,13 +9,15 @@ Python version of the C++ code by the authors (http://www-labs.iro.umontreal.ca/
 ask not to use it for commercial purposes without consent."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
-from numba import njit, prange
+from numba import njit
 
 from ..core.images import enlarge
 from ..core.markov import fitted, grey8, match_histogram, without_small_regions
+from ..parallel import THREADS
 
 INFO = dict(name='M3CD', venue='IEEE TIP 2020', doi='10.1109/TIP.2019.2933747', idea='pairs of pixels keep their difference unless one has changed',
             code='http://www-labs.iro.umontreal.ca/~mignotte/ResearchMaterial/index.html#M3CD')
@@ -97,14 +99,14 @@ def _bias(gain, lab, i, j, r, spatial):
     return e + spatial * (8 - 2 * ones)
 
 
-@njit(parallel=True, cache=True)
+@njit(nogil=True, cache=True)
 def _sweep(gain, lab, r, spatial, temperatures, start):
-    """Gibbs sampling, one round per temperature. Pixels are visited in 16 groups without pairs inside, so each group can be done at once."""
+    """Gibbs sampling, one round per temperature. Pixels are visited in 16 groups without pairs inside; each group is done at once."""
     H, W = lab.shape
     new = lab.copy()
     for t in range(len(temperatures)):
         for g in range(16):
-            for i in prange(H):
+            for i in range(H):
                 if i % 2 != g & 1 or (i // r) % 2 != (g >> 1) & 1:
                     continue
                 for j in range((g >> 2) & 1, W, 2):
@@ -112,16 +114,16 @@ def _sweep(gain, lab, r, spatial, temperatures, start):
                         e = _bias(gain, lab, i, j, r, spatial) / temperatures[t]
                         u = _uniform((start + t) * H * W + i * W + j + 1)
                         new[i, j] = 1 if u * (1 + np.exp(min(e, 700.0))) < 1 else 0
-            for i in prange(H):
+            for i in range(H):
                 if i % 2 == g & 1 and (i // r) % 2 == (g >> 1) & 1:
                     lab[i] = new[i]
     return lab
 
 
-@njit(parallel=True, cache=True)
+@njit(nogil=True, cache=True)
 def _biases(gain, lab, r, spatial):
     out = np.empty(lab.shape)
-    for i in prange(lab.shape[0]):
+    for i in range(lab.shape[0]):
         for j in range(lab.shape[1]):
             out[i, j] = _bias(gain, lab, i, j, r, spatial)
     return out
@@ -154,14 +156,15 @@ def run(pair, cfg: Config = Config()) -> dict:
         if two.any():
             model = (cfg.factor * mean, float(d[two].mean()), max(float(d[two].var()), 1e-6))
     gain = gains(d, *model)
-    best = np.inf
-    for start, hot in ((np.random.default_rng(cfg.seed).random(a.shape) < 0.5, 1.25), (lab, 1.25), (np.zeros(a.shape), 0.5)):
+
+    def anneal(start, hot):
         x = _sweep(gain, start.astype(np.int8), r, cfg.spatial, np.geomspace(hot, 0.01, max(cfg.sweeps, 2)), n + 10)
         bias = _biases(gain, x, r, cfg.spatial)
-        energy = np.where(x > 0, bias, -bias).sum()
-        if energy < best:
-            best, found, e = energy, x, bias
-    lab = found
+        return np.where(x > 0, bias, -bias).sum(), x, bias
+
+    starts = np.random.default_rng(cfg.seed).random(a.shape) < 0.5, lab, np.zeros(a.shape)
+    with ThreadPoolExecutor(THREADS) as pool:
+        _, lab, e = min(pool.map(anneal, starts, (1.25, 1.25, 0.5)), key=lambda found: found[0])
     if lab.mean() > 0.5:                                                                    # the labels can be swapped: changes are the smaller class
         lab, e = 1 - lab, -e
     cm = without_small_regions(lab > 0, cfg.min_region)

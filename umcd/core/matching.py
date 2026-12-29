@@ -1,14 +1,12 @@
 """Modality-independent features, feature points and template matching."""
 from __future__ import annotations
 
-import os
-
 import numpy as np
 import scipy.fft as sfft
 from numba import njit, prange, get_num_threads
 from scipy.ndimage import gaussian_filter
 
-WORKERS = int(os.environ.get('OMP_NUM_THREADS', min(os.cpu_count() or 1, 8)))                # threads of scipy.fft
+from ..parallel import THREADS
 
 
 def to_gray01(img: np.ndarray) -> np.ndarray:
@@ -50,13 +48,13 @@ def phase_congruency(gray: np.ndarray, scales=4, orients=6, min_wave=3.0, mult=1
         q = np.exp(-np.log(rad / f0) ** 2 / (2 * np.log(sigma_onf) ** 2)) * lp
         q[0, 0] = 0
         gabor.append(q.astype(np.float32))
-    im = sfft.fft2(gray.astype(np.float32), workers=WORKERS)
+    im = sfft.fft2(gray.astype(np.float32), workers=THREADS)
     eps, cov = 1e-4, [np.zeros((h, w), np.float32) for _ in range(3)]
     for o in range(orients):
         a = o * np.pi / orients
         d = np.abs(np.arctan2(st * np.cos(a) - ct * np.sin(a), ct * np.cos(a) + st * np.sin(a)))
         spread = (np.cos(np.minimum(d * orients / 2, np.pi)) + 1) / 2
-        E = [sfft.ifft2(im * (gabor[s] * spread), workers=WORKERS) for s in range(scales)]
+        E = [sfft.ifft2(im * (gabor[s] * spread), workers=THREADS) for s in range(scales)]
         A = [np.abs(e) for e in E]
         total = sum(E)
         an = np.sqrt(total.real ** 2 + total.imag ** 2) + eps
@@ -98,8 +96,8 @@ def match_sparse(fx: np.ndarray, fy: np.ndarray, pts: np.ndarray, w: int, r: int
         q = pts[a:a + chunk]
         t = np.stack([fx[i - half:i + half + 1, j - half:j + half + 1] for i, j in q]).transpose(0, 3, 1, 2)
         s = np.stack([fy[i - half - r:i + half + r + 1, j - half - r:j + half + r + 1] for i, j in q]).transpose(0, 3, 1, 2)
-        ft, fs = (sfft.rfft2(z, (n, n), workers=WORKERS) for z in (t, s))
-        cross = sfft.irfft2((np.conj(ft) * fs).sum(1), (n, n), workers=WORKERS)[:, :2 * r + 1, :2 * r + 1]
+        ft, fs = (sfft.rfft2(z, (n, n), workers=THREADS) for z in (t, s))
+        cross = sfft.irfft2((np.conj(ft) * fs).sum(1), (n, n), workers=THREADS)[:, :2 * r + 1, :2 * r + 1]
         c = np.pad((s ** 2).sum(1), ((0, 0), (1, 0), (1, 0))).cumsum(1, dtype=np.float64).cumsum(2)
         k = 2 * half + 1
         energy = c[:, k:, k:] - c[:, :-k, k:] - c[:, k:, :-k] + c[:, :-k, :-k]

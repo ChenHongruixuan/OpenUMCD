@@ -27,19 +27,42 @@ def inputs(pair, cfg):
     return rescale(pair.t1[..., a], kinds[0], cfg.clip), rescale(pair.t2[..., b], kinds[1], cfg.clip)
 
 
+def blur(img, side):
+    """Mean filter."""
+    import cv2
+    return cv2.blur(img, (side, side), borderType=cv2.BORDER_REFLECT).reshape(img.shape)
+
+
+def quantiles(o: Objects, img, shares):
+    """Quantiles of every band in every superpixel: (shares, bands, N). img: values >= 0."""
+    at = np.clip(np.asarray(shares)[:, None] * o.size - 0.5, 0, o.size - 1)    # place among the sorted values, with linear interpolation
+    lo = np.floor(at).astype(np.int64)
+    hi, t = np.minimum(lo + 1, o.size - 1), at - lo
+    out = np.empty((len(at), img.shape[2], o.n))
+    number = o.lab.ravel().astype(np.uint64) << np.uint64(32)
+    for b in range(img.shape[2]):                                              # sorts one integer per pixel: first the superpixel, then the value
+        bits = np.abs(img[..., b]).astype(np.float32).ravel().view(np.uint32)
+        s = np.sort(number | bits).astype(np.uint32).view(np.float32).astype(np.float64)
+        out[:, b] = (1 - t) * s[o.ptr[:-1] + lo] + t * s[o.ptr[:-1] + hi]
+    return out
+
+
+def unit(f):
+    """Every feature divided by its maximum. f: (..., N)."""
+    return f / (f.max(-1, keepdims=True) + 1e-12)
+
+
 def statistics(o: Objects, img):
     """Mean, variance and median of every band in every superpixel, each divided by its maximum: (3, bands, N)."""
-    x = img.reshape(-1, img.shape[2]).astype(np.float64)
-    m = o.mean(x.reshape(*img.shape))
-    v = np.maximum(o.mean((x ** 2).reshape(*img.shape)) - m ** 2, 0) * (o.size / np.maximum(o.size - 1, 1))[:, None]
-    med = np.empty_like(m)
-    lab = o.lab.ravel()
-    lo, hi = o.ptr[:-1] + (o.size - 1) // 2, o.ptr[:-1] + o.size // 2
-    for b in range(x.shape[1]):
-        s = x[np.lexsort((x[:, b], lab)), b]
-        med[:, b] = (s[lo] + s[hi]) / 2
-    f = np.stack([m, v, med]).transpose(0, 2, 1)
-    return f / (f.max(2, keepdims=True) + 1e-12)
+    x = img.astype(np.float64)
+    m = o.mean(x)
+    v = np.maximum(o.mean(x ** 2) - m ** 2, 0) * (o.size / np.maximum(o.size - 1, 1))[:, None]
+    return unit(np.stack([m.T, v.T, quantiles(o, img, (0.5,))[0]]))
+
+
+def quartiles(o: Objects, img):
+    """Mean and the three quartiles of every band in every superpixel: (4, bands, N)."""
+    return np.concatenate([o.mean(img.astype(np.float64)).T[None], quantiles(o, img, (0.25, 0.5, 0.75))])
 
 
 def sqdist(a, b):
@@ -71,13 +94,15 @@ def without_outliers(x):
 
 # --------------------------------------------------------------------------------------------------------- graphs and regression
 def probabilistic(d, k):
-    """Weights of the k_i nearest neighbours of every node i that sum to one and fall linearly to zero at neighbour k_i + 1. Sparse (N, N)."""
+    """Weights of the k_i nearest neighbours of every node i that sum to one and fall linearly to zero at neighbour k_i + 1; equal weights if all
+    of them have the same distance. Sparse (N, N)."""
     from scipy.sparse import csr_matrix
     n, m = len(d), int(k.max()) + 1
     i, v = smallest(d, m)
     use = np.arange(m)[None] < k[:, None]
     last = np.take_along_axis(v, k[:, None], 1)
     w = np.where(use, (last - v) / (k[:, None] * last - np.where(use, v, 0).sum(1, keepdims=True) + 1e-12), 0)
+    w = np.where(w.any(1, keepdims=True), w, use / k[:, None])
     return csr_matrix((w.ravel(), i.ravel(), np.arange(0, n * m + 1, m)), (n, n))
 
 
@@ -94,10 +119,14 @@ def laplacian(s):
     return diags(np.asarray(a.sum(1)).ravel()) - a
 
 
-def solve(shift, scale, lap, b, x, tol=1e-5, steps=200):
-    """X with X (shift I + scale L) = B by conjugate gradients with diagonal scaling, all rows at once; x: first guess."""
-    a = lambda z: shift * z + scale * (lap @ z.T).T
-    m = 1 / (shift + scale * lap.diagonal())
+def solve(shift, scale, lap, b, x, square=None, tol=1e-5, steps=200):
+    """X with X (shift I + scale L) = B by conjugate gradients with diagonal scaling, all rows at once; x: first guess.
+
+    square: a sparse matrix M; M M^T is added to the matrix in brackets."""
+    def a(z):
+        q = shift * z + scale * (lap @ z.T).T
+        return q if square is None else q + (square @ (square.T @ z.T)).T
+    m = 1 / (shift + scale * lap.diagonal() + (0 if square is None else np.asarray(square.multiply(square).sum(1)).ravel()))
     r = b - a(x)
     z = r * m
     p, rz = z, (r * z).sum(1, keepdims=True)
@@ -147,15 +176,28 @@ def segmentation(levels, similarity, edges, balance, extra=0.0):
     return two_labels(unchanged, changed, edges, 2 * (1 - balance) * similarity)
 
 
+def edge_distances(fx, fy, edges):
+    """Squared distance between the two superpixels of every edge in both images."""
+    return [((f[:, edges[:, 0]] - f[:, edges[:, 1]]) ** 2).sum(0) for f in (fx, fy)]
+
+
 def edge_similarity(fx, fy, edges, dist):
     """Weights of the edges: high where both images, or neither of them, show a border between two superpixels."""
-    v = []
-    for f in (fx, fy):
-        d = ((f[:, edges[:, 0]] - f[:, edges[:, 1]]) ** 2).sum(0)
-        v.append(np.exp(-d / (2 * d.mean())))
-    a, b, t = v[0], v[1], np.exp(-0.5)
+    a, b = (np.exp(-d / (2 * d.mean())) for d in edge_distances(fx, fy, edges))
+    t = np.exp(-0.5)
     w = np.where((a > t) & (b > t), a * b, np.where(a > t, (1 - a) * b, np.where(b > t, a * (1 - b), (a * b + (1 - a) * (1 - b)) / 2)))
     return w / dist
+
+
+def edge_agreement(fx, fy, edges, dist):
+    """The same with one exponential function: high where both images show no border, low where only one of them does."""
+    a, b = (d / (2 * d.mean()) for d in edge_distances(fx, fy, edges))
+    return np.exp(-np.where(a > 0.5, np.where(b > 0.5, 1, 1 + a - b), np.where(b > 0.5, 1 + b - a, a + b))) / dist
+
+
+def edge_sigmoid(dx, dy, rx, ry):
+    """Agreement of the two images on an edge, from 0 to 1: more than 1/2 if both distances are below their references rx and ry, less if only one is."""
+    return 1 / (1 + np.exp(-np.where((dx > rx) & (dy > ry), 0, 2 * (dx / rx - 1) * (dy / ry - 1))))
 
 
 def segment_vectors(o: Objects, delta, balance) -> dict:

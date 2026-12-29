@@ -1,7 +1,7 @@
 """NPSG: nonlocal patch similarity based graph (Sun et al., Pattern Recognition 109, 2021).
 
 The patches that look most like a patch in one image should also look like it in the other one. The change level of a patch is the
-difference between its mean distance to these patches and to its own most similar ones.
+difference between its mean distance to these patches and to its own most similar ones. PCA and k-means divide the levels into two clusters.
 
 Python version of the MATLAB code by Yuli Sun, Copyright (c) 2020 (https://github.com/yulisun/NPSG), MIT licence, see THIRD_PARTY.md."""
 from __future__ import annotations
@@ -13,7 +13,7 @@ from numba import njit, prange
 
 from ..core.images import enlarge, reduction, shrink
 from ..core.superpixels import inputs, without_outliers
-from ..core.threshold import binarise
+from ..core.threshold import finish, pca_kmeans
 
 INFO = dict(name='NPSG', venue='Pattern Recognition 2021', doi='10.1016/j.patcog.2020.107598', idea='similarity graph between image patches',
             code='https://github.com/yulisun/NPSG')
@@ -31,9 +31,7 @@ class Config:
     clip: float = 0.0                  # percent of the pixels of every band that are cut at both ends
     outliers: bool = False             # True: values above mean + 3 standard deviations are cut
     working: float = 6e5               # number of pixels at which the method works; larger images are reduced
-    classes: int = 2                   # Otsu classes, see core/threshold.py
-    close: float = 0.0                 # diameter of the disc of the closing; 1: the side of a square with 1/1500 of the image
-    open: float = 0.0                  # the same for the opening by reconstruction
+    block: int = 5                     # 3, 5 or 7: PCA and k-means with blocks of this size, see core/threshold.py; 0: Otsu threshold
 
 
 @njit(fastmath=True, cache=True)
@@ -110,10 +108,16 @@ def spread(f, shape, p, dp):
     return out
 
 
+def divided(di, shape, block):
+    """The result for the difference map di; block: see Config."""
+    if block == 0:
+        return finish(di, shape)
+    return dict(change_map=enlarge(pca_kmeans(di, block), shape, nearest=True) > 0, difference=enlarge(di, shape))
+
+
 def run(pair, cfg: Config = Config()) -> dict:
     s = reduction(pair.shape, cfg.working)
     x, y = (shrink(z, s) for z in inputs(pair, cfg))
     levels = _levels(x, y, cfg.patch, cfg.search, cfg.step_search, cfg.step, cfg.k)
     levels = [spread(f, x.shape[:2], cfg.patch, cfg.step) for f in levels]
-    di = enlarge(sum(without_outliers(f) if cfg.outliers else f for f in levels) / 2, pair.shape)
-    return dict(change_map=binarise(di, np.sqrt(di.size / 1500), cfg), difference=di)
+    return divided(sum(without_outliers(f) if cfg.outliers else f for f in levels) / 2, pair.shape, cfg.block)
